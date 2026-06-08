@@ -1,0 +1,12 @@
+# Example InvokeAI config snippets for invokeai-local.
+# After the first container start, copy relevant lines into:
+#   invokeai-data/invokeai.yaml
+# Then restart: .\stop.ps1 && .\run.ps1   (or ./stop.sh && ./run.sh)
+
+# --- Multi-user mode (InvokeAI 6.12+) ---
+# See: https://invoke.ai/features/multi-user-mode/user-guide/
+#
+# multiuser: true
+#
+# Optional: allow other machines on your LAN to connect (do not expose to the internet)
+# host: 0.0.0.0

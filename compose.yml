@@ -1,0 +1,74 @@
+# InvokeAI on Podman — uses official images, CDI for NVIDIA GPU passthrough.
+# See README.md for one-time GPU setup.
+
+x-invokeai: &invokeai
+  image: ${INVOKEAI_IMAGE:-ghcr.io/invoke-ai/invokeai:latest}
+  env_file:
+    - .env
+  environment:
+    - INVOKEAI_ROOT=${CONTAINER_INVOKEAI_ROOT:-/invokeai}
+    - HF_HOME=/invokeai/.cache/huggingface
+    - HUGGINGFACE_TOKEN
+    - CONTAINER_UID=${CONTAINER_UID:-1000}
+  ports:
+    - "${INVOKEAI_PORT:-9090}:${INVOKEAI_PORT:-9090}"
+  volumes:
+    - type: bind
+      source: ${HOST_INVOKEAI_ROOT:-./invokeai-data}
+      target: ${CONTAINER_INVOKEAI_ROOT:-/invokeai}
+      bind:
+        create_host_path: true
+    - type: bind
+      source: ${HOST_HF_CACHE:-./invokeai-data/.cache/huggingface}
+      target: /invokeai/.cache/huggingface
+      bind:
+        create_host_path: true
+  tty: true
+  stdin_open: true
+
+services:
+  invokeai-cuda:
+    <<: *invokeai
+    profiles:
+      - cuda
+    entrypoint: ["/bin/sh", "/scripts/wsl-gpu-entrypoint.sh"]
+    volumes:
+      - type: bind
+        source: ${HOST_INVOKEAI_ROOT:-./invokeai-data}
+        target: ${CONTAINER_INVOKEAI_ROOT:-/invokeai}
+        bind:
+          create_host_path: true
+      - type: bind
+        source: ${HOST_HF_CACHE:-./invokeai-data/.cache/huggingface}
+        target: /invokeai/.cache/huggingface
+        bind:
+          create_host_path: true
+      - type: bind
+        source: ./scripts/wsl-gpu-entrypoint.sh
+        target: /scripts/wsl-gpu-entrypoint.sh
+        read_only: true
+    devices:
+      - nvidia.com/gpu=all
+    security_opt:
+      - label=disable
+
+  invokeai-cpu:
+    <<: *invokeai
+    profiles:
+      - cpu
+
+  invokeai-rocm:
+    <<: *invokeai
+    image: ${INVOKEAI_IMAGE:-ghcr.io/invoke-ai/invokeai:main-rocm}
+    profiles:
+      - rocm
+    environment:
+      - INVOKEAI_ROOT=${CONTAINER_INVOKEAI_ROOT:-/invokeai}
+      - HF_HOME=/invokeai/.cache/huggingface
+      - HUGGINGFACE_TOKEN
+      - CONTAINER_UID=${CONTAINER_UID:-1000}
+      - AMD_VISIBLE_DEVICES=all
+      - RENDER_GROUP_ID=${RENDER_GROUP_ID:-}
+    devices:
+      - /dev/kfd
+      - /dev/dri
